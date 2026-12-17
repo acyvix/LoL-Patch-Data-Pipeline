@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What the data can and can't tell</title>
+<style>
+  :root {
+    --bg: #070d1a; --panel: #0e1729; --line: rgba(200,170,110,.18); --text: #e8e6df; --muted: #94a0b6;
+    --accent: #c8aa6e; --accent-2: #f0e6d2; --up: #3fd0b5; --down: #f08070; --new: #b79cf6; --glow: rgba(200,170,110,.16);
+    --display: "Bahnschrift", "Barlow Condensed", "Arial Narrow", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(ellipse 60% 40% at 80% 0%, var(--glow), transparent 70%), var(--bg);
+         color: var(--text); font: 16px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 24px 64px; }
+  .display { font-family: var(--display); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+  .eyebrow { color: var(--accent-2); font-size: 12px; letter-spacing: .3em; }
+  h1 { font-size: 44px; line-height: 1.05; margin: 6px 0 14px;
+       color: var(--accent-2); }
+  h2 { font-size: 24px; margin: 48px 0 6px; color: var(--accent-2); }
+  h3 { font-size: 17px; margin: 22px 0 4px; }
+  p { margin: 8px 0; }
+  .lead { font-size: 19px; }
+  .muted { color: var(--muted); }
+  a { color: var(--accent-2); }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 14px; background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 3px; }
+  pre { background: rgba(0,0,0,.35); border: 1px solid var(--line); padding: 12px 14px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
+  .rule { height: 1px; background: linear-gradient(90deg, var(--accent), transparent); margin: 4px 0 16px; }
+
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 20px 0 8px; }
+  .step { position: relative; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--accent); padding: 14px 14px 12px; border-radius: 12px; margin-right: 22px; }
+  .step:not(:last-child)::after { content: "→"; position: absolute; right: -21px; top: 38%; color: var(--accent-2); font-size: 20px; }
+  .step:last-child { margin-right: 0; }
+  .step .n { font-family: var(--display); color: var(--accent); font-size: 13px; letter-spacing: .15em; }
+  .step .t { font-family: var(--display); text-transform: uppercase; font-size: 19px; font-weight: 700; }
+  .step .d { font-size: 13px; color: var(--muted); line-height: 1.4; margin-top: 4px; }
+  .step code { font-size: 11px; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin: 14px 0; }
+  .card h3 { margin-top: 0; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .tag { font-size: 12px; border: 1px solid var(--accent); color: var(--accent-2); padding: 1px 8px; border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--accent-2); font-weight: 600; }
+  .up { color: var(--up); } .down { color: var(--down); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  dl { margin: 10px 0; } dt { font-weight: 700; margin-top: 10px; } dd { margin: 2px 0 0; color: var(--muted); }
+  footer { margin-top: 56px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
+  @media (max-width: 720px) {
+    table { display: block; overflow-x: auto; font-size: 13px; } th, td { min-width: 110px; }
+    .flow, .two { grid-template-columns: 1fr; } .step { margin: 0 0 22px; }
+    .step:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -26px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow display">Behind the dashboard</div>
+  <h1 class="display">What the data can and can't tell</h1>
+  <p class="lead">This dashboard is built only from public game files. Here's what those files leave out, what I had to fix, and how the results stay accurate without checking every patch by hand.</p>
+  <p class="muted"><a href="../dashboard.html">← Dashboard</a> · <a href="how-it-works.html">How it works</a></p>
+
+  <h2 class="display">What the data can't tell</h2>
+  <div class="rule"></div>
+  <ul>
+    <li><b>Why a change was made.</b> The files hold numbers, not the designers' reasons.</li>
+    <li><b>Changes to how something behaves.</b> Bug fixes and new ability mechanics are code, not numbers, so they don't appear.</li>
+    <li><b>Whether a change is a buff or a nerf.</b> The data only says a number went up or down. The dashboard estimates the rest: more damage is a buff, a longer cooldown is a nerf. It's usually right but it's an estimate.</li>
+    <li><b>How much a change matters in real games.</b> A 5% damage change can matter more than a 20% one. Measuring that needs match results, which this project doesn't use.</li>
+    <li><b>Which game mode a value is for, unless it's labeled.</b> Arena and other modes store their own values. The dashboard keeps them apart from the main map (Summoner's Rift) and leaves them out of the summary.</li>
+  </ul>
+
+  <h2 class="display">How official Riot data would differ</h2>
+  <div class="rule"></div>
+  <table>
+    <tr><th>Source</th><th>What it is</th><th>Limits</th></tr>
+    <tr><td>Data Dragon</td><td>Riot's public files for developers</td><td>Official, but partial. Item descriptions have their numbers removed, and ability numbers are unreliable.</td></tr>
+    <tr><td>CommunityDragon</td><td>The game's own files, unpacked by volunteers</td><td>Complete, but unofficial and messy: some values are stored twice (an old copy that is no longer updated next to the live one), and some fields have no name.</td></tr>
+    <tr><td>Riot's internal data</td><td>What the balance team works from</td><td>Not public. It would say what changed, in which mode, and whether it was meant as a buff or a nerf, so nothing would need to be estimated.</td></tr>
+  </table>
+  <p>With Riot's internal change list, the buff and nerf labels would be facts instead of estimates, and mode would never need to be guessed. With Riot's public match data (which needs an approved developer key), the dashboard could also show how each change affected win rates.</p>
+
+  <h2 class="display">What I validated, and what it found</h2>
+  <div class="rule"></div>
+  <p>I compared the dashboard with Riot's official notes for patch 26.23. The first full check matched <b>12 of 14</b> Summoner's Rift changes, with no false alarms. Every mistake traced back to something in the data, and each fix went there:</p>
+  <table>
+    <tr><th>What went wrong</th><th>Cause in the data</th><th>Fix</th></tr>
+    <tr><td>Arena-only changes counted as main-map buffs and nerfs</td><td>Arena values are stored inside each ability under a mode name ("cherry") or an unnamed field</td><td>Values for other modes are kept but left out of the summary</td></tr>
+    <tr><td>Real ratio buffs missed (Gnar)</td><td>Damage ratios live in ability formulas, which I had filtered out</td><td>Formula ratios count again</td></tr>
+    <tr><td>One odd number flipped a verdict (K'Sante)</td><td>Abilities store values for ranks that can't be reached in play</td><td>Each field uses its typical (median) change across ranks</td></tr>
+    <tr><td>Syndra's nerf read as mixed</td><td>Her cost (50 → 60) is in a newer field, manaValues, that the "higher cost is a nerf" rule didn't recognize. An old copy stuck at 50 sits next to it.</td><td>Costs are recognized under both names, and old copies are skipped</td></tr>
+    <tr><td>An Arena-only item appeared</td><td>Some items are sold only in other modes</td><td>Items are sorted by the map they're sold on</td></tr>
+    <tr><td>Voltaic Cyclosword's nerf missed</td><td>Data Dragon removes numbers from item descriptions</td><td>Item numbers now come from CommunityDragon's item file</td></tr>
+  </table>
+  <p>After these fixes the same check scored <b>14 of 14</b>, still with nothing reported that the notes don't list. Loading the real files also showed why the "live values only" rule matters: of 3,432 old copies skipped in patch 26.22, <b>45 disagreed</b> with the live value, so reading them would have produced 45 wrong numbers.</p>
+  <p class="muted">26.23 is the patch these fixes were found on, so a perfect score there is weaker evidence than a score on a patch the rules have never seen. The real test is running the audit on the next patch's notes.</p>
+
+  <h2 class="display">Keeping it accurate without checking every patch</h2>
+  <div class="rule"></div>
+  <div class="card">
+    <h3>Only live values</h3>
+    <p>Old copies of values that the game no longer updates are skipped before anything is compared, so they can't send mixed signals.</p>
+  </div>
+  <div class="card">
+    <h3>Automatic checks on every load</h3>
+    <p>Each time new data is loaded, the pipeline warns if a source is missing for one patch, if the number of values jumps or drops by more than 25%, if champions are missing ability data, or if field names appear that it hasn't seen before. Those are the signs that the files changed format, which is when silent mistakes happen.</p>
+  </div>
+  <div class="card">
+    <h3>Tests built from real game files</h3>
+    <p>Small pieces of the real 26.22 and 26.23 files are saved as tests: Syndra must read as a nerf, Gnar as a buff, Voltaic Cyclosword as a nerf, and Skarner's Arena-only change as neither. Any future change to the code that breaks one of these fails the tests.</p>
+  </div>
+  <div class="card">
+    <h3>Optional audit</h3>
+    <p>When official notes come out, typing their main changes into a short list lets <code>validate.py</code> score the dashboard against them and explain any disagreement. It's a spot check, not a required step.</p>
+  </div>
+  <p>No automatic check can prove the numbers are right without a source of truth to compare against. What these checks do guarantee is that missing data and format changes are reported loudly, instead of turning into quietly wrong answers.</p>
+
+  <footer>Patch at a Glance was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</footer>
+</main>
+</body>
+</html>

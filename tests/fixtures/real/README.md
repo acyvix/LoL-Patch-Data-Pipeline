@@ -1,0 +1,1 @@
+Excerpts of the real CommunityDragon files for patches 16.22 and 16.23 (Riot's 26.22 and 26.23), trimmed to the fields that changed plus Syndra's old/new field pairs. Pulled from raw.communitydragon.org on 2026-11-18. Expected verdicts come from the official 26.23 patch notes.

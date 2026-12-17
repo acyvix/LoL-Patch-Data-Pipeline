@@ -1,0 +1,20 @@
+# Expected Summoner's Rift changes, typed in from the official patch notes.
+# Riot calls this "Patch 26.23"; Data Dragon numbers the same patch 16.23.1.
+# Source: https://www.leagueoflegends.com/en-us/news/game-updates/league-of-legends-patch-26-23-notes/
+kind,name,verdict
+champion,Annie,buff
+champion,Azir,buff
+champion,Bard,buff
+champion,Ezreal,buff
+champion,Galio,buff
+champion,Gnar,buff
+champion,K'Sante,adjusted
+champion,LeBlanc,nerf
+champion,Master Yi,nerf
+champion,Mel,buff
+champion,Syndra,nerf
+champion,Vel'Koz,buff
+champion,Vi,buff
+# Voltaic Cyclosword's change (9% -> 8% current health) is not in Data Dragon; it is read from
+# CommunityDragon's item file (item_values).
+item,Voltaic Cyclosword,nerf

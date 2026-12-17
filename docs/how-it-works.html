@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Patch at a Glance works</title>
+<style>
+  :root {
+    --bg: #070d1a; --panel: #0e1729; --line: rgba(200,170,110,.18); --text: #e8e6df; --muted: #94a0b6;
+    --accent: #c8aa6e; --accent-2: #f0e6d2; --up: #3fd0b5; --down: #f08070; --new: #b79cf6; --glow: rgba(200,170,110,.16);
+    --display: "Bahnschrift", "Barlow Condensed", "Arial Narrow", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(ellipse 60% 40% at 80% 0%, var(--glow), transparent 70%), var(--bg);
+         color: var(--text); font: 16px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 24px 64px; }
+  .display { font-family: var(--display); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+  .eyebrow { color: var(--accent-2); font-size: 12px; letter-spacing: .3em; }
+  h1 { font-size: 44px; line-height: 1.05; margin: 6px 0 14px;
+       color: var(--accent-2); }
+  h2 { font-size: 24px; margin: 48px 0 6px; color: var(--accent-2); }
+  h3 { font-size: 17px; margin: 22px 0 4px; }
+  p { margin: 8px 0; }
+  .lead { font-size: 19px; }
+  .muted { color: var(--muted); }
+  a { color: var(--accent-2); }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 14px; background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 3px; }
+  pre { background: rgba(0,0,0,.35); border: 1px solid var(--line); padding: 12px 14px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
+  .rule { height: 1px; background: linear-gradient(90deg, var(--accent), transparent); margin: 4px 0 16px; }
+
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 20px 0 8px; }
+  .step { position: relative; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--accent); padding: 14px 14px 12px; border-radius: 12px; margin-right: 22px; }
+  .step:not(:last-child)::after { content: "→"; position: absolute; right: -21px; top: 38%; color: var(--accent-2); font-size: 20px; }
+  .step:last-child { margin-right: 0; }
+  .step .n { font-family: var(--display); color: var(--accent); font-size: 13px; letter-spacing: .15em; }
+  .step .t { font-family: var(--display); text-transform: uppercase; font-size: 19px; font-weight: 700; }
+  .step .d { font-size: 13px; color: var(--muted); line-height: 1.4; margin-top: 4px; }
+  .step code { font-size: 11px; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin: 14px 0; }
+  .card h3 { margin-top: 0; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .tag { font-size: 12px; border: 1px solid var(--accent); color: var(--accent-2); padding: 1px 8px; border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--accent-2); font-weight: 600; }
+  .up { color: var(--up); } .down { color: var(--down); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  dl { margin: 10px 0; } dt { font-weight: 700; margin-top: 10px; } dd { margin: 2px 0 0; color: var(--muted); }
+  footer { margin-top: 56px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
+  @media (max-width: 720px) {
+    table { display: block; overflow-x: auto; font-size: 13px; } th, td { min-width: 110px; }
+    .flow, .two { grid-template-columns: 1fr; } .step { margin: 0 0 22px; }
+    .step:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -26px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow display">Behind the dashboard</div>
+  <h1 class="display">How Patch at a Glance works</h1>
+  <p class="lead">League of Legends changes every two weeks in an update called a <b>patch</b>. This project downloads the game's data for the two newest patches, finds every number that changed, and turns hundreds of changes into one screen anyone can read in a few seconds.</p>
+  <p class="muted"><a href="../dashboard.html">← Back to the dashboard</a> · <a href="data-limits.html">What the data can and can't tell</a></p>
+
+  <h2 class="display">The pipeline at a glance</h2>
+  <div class="rule"></div>
+  <p>A <b>data pipeline</b> is a series of steps that moves data from where it starts to where it's useful. This one has four steps, and each one is its own Python file:</p>
+  <div class="flow">
+    <div class="step"><div class="n">Step 1</div><div class="t">Download</div><div class="d">Get the game's data files for two patches.</div><code>fetch_data.py</code></div>
+    <div class="step"><div class="n">Step 2</div><div class="t">Store</div><div class="d">Break every file into rows in a database.</div><code>load_db.py</code></div>
+    <div class="step"><div class="n">Step 3</div><div class="t">Compare</div><div class="d">Find every value that changed.</div><code>diff.py</code></div>
+    <div class="step"><div class="n">Step 4</div><div class="t">Show</div><div class="d">Pick what matters and build the page.</div><code>build_dashboard.py</code></div>
+  </div>
+
+  <h2 class="display">Step 1 · Download</h2>
+  <div class="rule"></div>
+  <p>The data comes from two public sources:</p>
+  <table>
+    <tr><th>Source</th><th>Who runs it</th><th>What it gives us</th></tr>
+    <tr><td>Data Dragon</td><td>Riot Games (official)</td><td>Champion stats, items, runes, summoner spells, skins, images</td></tr>
+    <tr><td>CommunityDragon</td><td>Volunteers who unpack the game files</td><td>The exact numbers behind each ability, like damage and cooldowns</td></tr>
+  </table>
+  <p>The script saves each file exactly as it arrived, in a <code>raw/</code> folder. Keeping an untouched copy means the later steps can be re-run or fixed without downloading again. Files that are already saved are skipped, and failed downloads are retried.</p>
+
+  <h2 class="display">Step 2 · Store</h2>
+  <div class="rule"></div>
+  <p>The game files are <b>JSON</b>: nested text, like folders inside folders. Nested data is hard to compare, so the pipeline <b>flattens</b> it: every single value becomes one row with an address that says where it came from.</p>
+  <div class="two">
+    <div><p class="muted">Before: nested JSON</p>
+<pre>"Azir": {
+  "stats": {
+    "hp": 575,
+    "attackrange": 525
+  }
+}</pre></div>
+    <div><p class="muted">After: one row per value</p>
+<pre>patch    champion  field        value
+16.22.1  Azir      hp           575
+16.22.1  Azir      attackrange  525</pre></div>
+  </div>
+  <p>Every source is flattened the same way, so a single table (<code>game_values</code>) holds champions, abilities, items, runes and skins. That design means one comparison works for all of them, and a new data source can be added without changing the comparison. The data is stored in <b>SQLite</b>, a database that lives in one file.</p>
+
+  <h2 class="display">Step 3 · Compare</h2>
+  <div class="rule"></div>
+  <p>A <b>SQL query</b> lines up each row from the new patch with the row that has the same address in the old patch. Then it sorts every row into one of three groups:</p>
+  <table>
+    <tr><th>Result</th><th>Meaning</th><th>Example</th></tr>
+    <tr><td>Changed</td><td>Same address, different value</td><td>Azir attack range 525 → 550</td></tr>
+    <tr><td>Added</td><td>Only in the new patch</td><td>A new skin or item</td></tr>
+    <tr><td>Removed</td><td>Only in the old patch</td><td>An item taken out of the game</td></tr>
+  </table>
+  <p>If a whole source failed to download for one patch, it is left out of the comparison instead of showing up as thousands of fake "removed" rows.</p>
+
+  <h2 class="display">Step 4 · Summarize and show</h2>
+  <div class="rule"></div>
+  <p>A patch can have hundreds of differences, so <code>summarize.py</code> decides what a reader needs first:</p>
+  <dl>
+    <dt>Buff or nerf?</dt>
+    <dd>The data only says a number went up or down, so the pipeline estimates. For most values, higher is better (<span class="up">damage, health, range</span>). For cooldowns, costs and gold prices, lower is better. A champion with changes in both directions is labeled "mixed."</dd>
+    <dt>What matters most?</dt>
+    <dd>Each champion and item is ranked by its biggest change. For abilities with several ranks, the typical (median) change across ranks is used, so one odd value can't take over. Hovering a champion shows its biggest change; clicking shows all of them.</dd>
+    <dt>What doesn't count?</dt>
+    <dd>Values that only apply to other game modes like Arena, and changes that are only wording, are kept in the data but don't count as buffs or nerfs. Chromas (color variants of a skin) are counted under their skin instead of listed as new skins.</dd>
+  </dl>
+  <p><code>build_dashboard.py</code> then writes the dashboard as a single HTML file. It needs no server: open it in any browser. "At a glance" groups champion portraits into nerfs, buffs and adjusted, next to items and new skins. "Every number" is a table of every old and new value that you can sort and search.</p>
+
+  <h2 class="display">Making sure the numbers are right</h2>
+  <div class="rule"></div>
+  <div class="card">
+    <h3>Automated tests</h3>
+    <p>Tests built from small sample files and from excerpts of the real game files check the flattening, the comparison, the buff and nerf rules, and the skin grouping. They run in under a second with <code>python -m pytest tests</code>.</p>
+  </div>
+  <div class="card">
+    <h3>Cleaning up computer rounding</h3>
+    <p>The game stores some numbers in a format that adds tiny errors: 0.4 is saved as 0.4000000059604645. Values are rounded to six decimal places so these errors never look like changes.</p>
+  </div>
+  <div class="card">
+    <h3>Ignoring art and sound</h3>
+    <p>Fields for particles, icons, sounds and animations change when artists update visuals, not game balance. They're filtered out so the dashboard only reports gameplay.</p>
+  </div>
+  <div class="card">
+    <h3>Safe to re-run</h3>
+    <p>Loading the same patch twice gives the same result, with no duplicates. Each patch is cleared and reloaded from its raw files.</p>
+  </div>
+  <div class="card">
+    <h3>Checked against the official notes</h3>
+    <p>On patch 26.23 the buff and nerf calls matched all 14 Summoner's Rift changes in Riot's notes. That's the patch the rules were tuned on; <a href="data-limits.html">the limits page</a> tells the full story.</p>
+  </div>
+
+  <h2 class="display">Limits worth knowing</h2>
+  <div class="rule"></div>
+  <ul>
+    <li>Buff and nerf labels are an estimate from the direction of a number, not an official judgment.</li>
+    <li>Bug fixes and changes to how an ability behaves usually aren't stored as numbers, so this can't see them.</li>
+    <li>CommunityDragon is unofficial and can be a day or two behind on a new patch.</li>
+  </ul>
+
+  <h2 class="display">Skills this project shows</h2>
+  <div class="rule"></div>
+  <div class="tags">
+    <span class="tag">Python</span><span class="tag">SQL</span><span class="tag">SQLite</span><span class="tag">Data pipelines (ETL)</span>
+    <span class="tag">Data modeling</span><span class="tag">Working with APIs</span><span class="tag">Data cleaning</span>
+    <span class="tag">Automated testing (pytest)</span><span class="tag">Git and GitHub</span><span class="tag">Data visualization</span>
+    <span class="tag">HTML, CSS, JavaScript</span>
+  </div>
+
+  <h2 class="display">Glossary</h2>
+  <div class="rule"></div>
+  <dl>
+    <dt>Patch</dt><dd>A game update. League of Legends releases one about every two weeks.</dd>
+    <dt>Buff / nerf</dt><dd>A change that makes something stronger / weaker.</dd>
+    <dt>JSON</dt><dd>A common text format for nested data.</dd>
+    <dt>Database</dt><dd>Organized storage that can be searched with SQL, a language for asking questions about data.</dd>
+    <dt>ETL</dt><dd>Extract, transform, load: get data, reshape it, and store it. Steps 1 and 2 of this project.</dd>
+  </dl>
+
+  <footer>Patch at a Glance was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</footer>
+</main>
+</body>
+</html>

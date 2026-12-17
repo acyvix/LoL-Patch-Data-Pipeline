@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patch __PATCH__ at a glance</title>
+<style>
+  /* Two views of the same data:
+     "At a glance" follows Riot's patch-at-a-glance graphic (portrait grids for
+     Nerfs / Buffs / Adjusted, Systems, New), themed by the patch's skin line.
+     "Every number" is a ranked table with the exact old and new values.
+     The atmosphere (glow, sparkles) is drawn with CSS: no Riot logos or splash backgrounds. */
+  :root { __VARS__
+    --buff: #5ee0b0; --nerf: #ff7a86; --adjusted: #f2c46d;
+    --tok: 52px; --fs-xs: 11px; --fs-sm: 12.5px; --fs-md: 13.5px; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  html { background-color: var(--bg1); }
+  body { color: var(--text); font: var(--fs-md)/1.45 "Segoe UI", system-ui, sans-serif; overflow: hidden; min-height: 100%;
+         background: radial-gradient(ellipse 60% 70% at 78% -10%, var(--glow), transparent 70%),
+                     radial-gradient(ellipse 40% 45% at 100% 105%, var(--glow), transparent 70%),
+                     linear-gradient(160deg, var(--bg1) 0%, var(--bg2) 100%);
+         background-attachment: fixed; }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .55;
+                 background-image: radial-gradient(1.5px 1.5px at 20px 30px, var(--sparkle), transparent),
+                                   radial-gradient(1px 1px at 120px 90px, var(--sparkle), transparent),
+                                   radial-gradient(1.5px 1.5px at 200px 160px, var(--sparkle), transparent),
+                                   radial-gradient(1px 1px at 60px 210px, var(--sparkle), transparent);
+                 background-size: 260px 260px; mask-image: linear-gradient(115deg, transparent 35%, #000 100%); }
+  button { font: inherit; color: inherit; }
+  a { color: var(--accent); }
+  .num { font-variant-numeric: tabular-nums; }
+  .buff { color: var(--buff); } .nerf { color: var(--nerf); } .adjusted { color: var(--adjusted); }
+  .muted { color: var(--muted); }
+
+  .app { position: relative; height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+         padding: 16px 32px 10px; max-width: 1680px; margin: 0 auto; }
+
+  /* Header */
+  header { display: flex; align-items: flex-end; gap: 28px; padding-bottom: 10px; }
+  .patch { font-family: var(--display); font-weight: 700; font-size: 44px; line-height: .95; margin: 0; letter-spacing: .02em; white-space: nowrap; }
+  .patch .gem { color: var(--accent); font-size: .5em; vertical-align: .35em; margin: 0 .3em; }
+  .kicker { font-family: var(--display); letter-spacing: .32em; font-size: 11px; color: var(--accent); margin-top: 6px; white-space: nowrap; }
+  .headline { margin: 0 0 4px; font-size: 14.5px; max-width: 560px; }
+  .headline b { font-weight: 600; }
+  .right { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .line-name { font-family: var(--display); font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
+  .views { position: relative; display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 999px; padding: 2px;
+           background: rgba(0,0,0,.25); }
+  .views::before { content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); border-radius: 999px;
+                   background: var(--accent); box-shadow: 0 0 14px -2px var(--accent); transition: transform .3s cubic-bezier(.3,1.3,.5,1); }
+  .views[data-view="table"]::before { transform: translateX(100%); }
+  .views button { position: relative; background: none; border: none; padding: 4px 14px; border-radius: 999px; cursor: pointer;
+                  color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; transition: color .2s; }
+  .views button:hover { color: var(--text); }
+  .views button[aria-pressed="true"] { color: var(--bg1); font-weight: 600; }
+  .views button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+
+  /* Switching views slides the content; the header stays put */
+  #glance, #table-view { view-transition-name: content; }
+  ::view-transition-old(root) { display: none; } ::view-transition-new(root) { animation: none; }
+  ::view-transition-old(content) { animation: vt-out .22s ease-in both; }
+  ::view-transition-new(content) { animation: vt-in .38s cubic-bezier(.2,.9,.3,1) both; }
+  :root[data-to="glance"]::view-transition-old(content) { animation-name: vt-out-back; }
+  :root[data-to="glance"]::view-transition-new(content) { animation-name: vt-in-back; }
+  @keyframes vt-out { to { opacity: 0; transform: translateX(-40px) scale(.98); } }
+  @keyframes vt-in { from { opacity: 0; transform: translateX(60px) scale(.98); } }
+  @keyframes vt-out-back { to { opacity: 0; transform: translateX(40px) scale(.98); } }
+  @keyframes vt-in-back { from { opacity: 0; transform: translateX(-60px) scale(.98); } }
+
+  /* Glance view */
+  .glance { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 44px; min-height: 0; }
+  .col { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .group { padding: 10px 0 8px; }
+  .group h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-family: var(--display);
+              font-size: 18px; letter-spacing: .12em; text-transform: uppercase; }
+  .group h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+  .group h2 .count { font-family: "Segoe UI", system-ui, sans-serif; font-size: 12px; letter-spacing: 0; color: var(--muted); font-weight: 400; }
+  .tokens { display: flex; flex-wrap: wrap; gap: 10px 6px; list-style: none; margin: 0; padding: 0; }
+  .tok { width: calc(var(--tok) + 18px); text-align: center; cursor: pointer; border-radius: 10px; padding: 2px 0 4px; }
+  .tok:hover, .tok:focus-visible { outline: none; background: rgba(255,255,255,.06); }
+  .face { width: var(--tok); height: var(--tok); margin: 0 auto; border-radius: 50%; overflow: hidden; display: grid; place-items: center; flex: none;
+          border: 2px solid var(--ring); box-shadow: 0 0 12px -2px var(--ring); background: rgba(0,0,0,.35);
+          font-family: var(--display); font-weight: 700; color: var(--ring); font-size: calc(var(--tok) * .3); }
+  .face img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.1); }
+  .square .face { border-radius: 8px; } .square .face img { transform: none; }
+  .tok .nm { display: block; margin-top: 4px; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .r-buff { --ring: var(--buff); } .r-nerf { --ring: var(--nerf); } .r-adjusted { --ring: var(--adjusted); } .r-new { --ring: var(--accent); }
+  .empty { color: var(--muted); font-size: var(--fs-sm); }
+
+  /* New: tall cards like the client's skin picker. fit() picks the column count that makes them biggest. */
+  .new-group { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; list-style: none; margin: 0 0 8px; padding: 0; }
+  .card { position: relative; cursor: pointer; border-radius: 10px; }
+  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .art { position: relative; aspect-ratio: 308 / 560; border-radius: 10px; overflow: hidden; border: 1px solid var(--line);
+         background: radial-gradient(circle at 50% 35%, var(--glow), transparent 70%), linear-gradient(170deg, var(--bg2), var(--bg1));
+         display: grid; place-items: center; transition: transform .2s ease, border-color .2s, box-shadow .2s; }
+  .card.featured .art { border-color: var(--accent); box-shadow: 0 0 22px -6px var(--accent); }
+  .card:hover .art, .card:focus-visible .art { transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-6px) scale(1.02);
+                                               border-color: var(--accent); box-shadow: 0 18px 36px -12px var(--accent); }
+  .card:hover .art { transition: transform .08s linear, border-color .2s, box-shadow .2s; }
+  .art img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease; }
+  .card:hover .art img { transform: scale(1.04); }
+  .art img.icon-art { width: min(42%, 96px); height: auto; border-radius: 12px; border: 2px solid var(--accent); }
+  .art::after { content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%);
+                background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.22) 50%, transparent 65%); transition: transform .6s ease; }
+  .card:hover .art::after { transform: translateX(120%); }
+  .art .alt { font-family: var(--display); color: var(--accent); letter-spacing: .1em; text-transform: uppercase; font-size: 14px; padding: 12px; text-align: center; }
+  .ribbon { position: absolute; top: 10px; left: 10px; z-index: 1; font-family: var(--display); font-size: 10px; font-weight: 700; letter-spacing: .14em;
+            text-transform: uppercase; color: var(--bg1); background: var(--accent); padding: 2px 8px; border-radius: 999px; }
+  .cap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; padding: 34px 12px 10px; border-radius: 0 0 10px 10px;
+         background: linear-gradient(transparent, rgba(0,0,0,.82)); }
+  .cap .skin { display: block; font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .03em; line-height: 1.15; }
+  .cap .sub { display: block; font-size: var(--fs-xs); color: rgba(255,255,255,.75); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Motion: an entrance once on load, then a little idle life. All of it is off under reduced motion.
+     Nerfs drop into place, buffs bounce up, cards deal in and float. */
+  @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.94); } }
+  @keyframes drop { from { opacity: 0; transform: translateY(-16px) scale(.9); } }
+  @keyframes bounce-up { 0% { opacity: 0; transform: translateY(18px) scale(.9); } 70% { transform: translateY(-4px) scale(1.03); } }
+  @keyframes deal { from { opacity: 0; transform: translateY(30px) rotate(-4deg) scale(.92); } }
+  @keyframes float { to { transform: translateY(-5px); } }
+  @keyframes twinkle { 50% { opacity: .25; } }
+  @keyframes draw { from { transform: scaleX(0); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes gem { 0% { transform: rotate(-180deg) scale(0); } 70% { transform: rotate(20deg) scale(1.3); } 100% { transform: none; } }
+  @keyframes gem-glow { 50% { text-shadow: 0 0 14px var(--accent); } }
+  @keyframes featured-glow { 50% { box-shadow: 0 0 34px -4px var(--accent); } }
+  @keyframes tip-in { from { opacity: 0; transform: translateY(4px) scale(.97); } }
+  .tok { animation: pop .45s cubic-bezier(.2,.9,.3,1.2) both; animation-delay: calc(var(--i, 0) * 24ms + 150ms); }
+  .group[data-kind="nerf"] .tok { animation-name: drop; }
+  .group[data-kind="buff"] .tok { animation-name: bounce-up; animation-duration: .55s; }
+  .card { animation: deal .55s cubic-bezier(.2,.9,.3,1.1) both, float 3.2s ease-in-out infinite alternate;
+          animation-delay: calc(var(--i, 0) * 110ms + 300ms), calc(var(--i, 0) * 400ms + 1.2s); }
+  .card:hover { animation-play-state: running, paused; }
+  .card.featured .art { animation: featured-glow 2.6s ease-in-out infinite; }
+  .group h2::after { transform-origin: left; animation: draw .7s ease-out both .2s; }
+  .patch, .kicker, .headline { animation: rise .5s ease-out both; }
+  .kicker { animation-delay: .08s; } .headline { animation-delay: .16s; }
+  .patch .gem { display: inline-block; animation: gem .7s ease-out both .25s, gem-glow 3s ease-in-out infinite 1s; }
+  #tooltip { animation: tip-in .12s ease-out; }
+  body::before { animation: twinkle 5s ease-in-out infinite; }
+
+  /* Theme particles: stars twinkle (and one shooting star), embers rise, petals drift down */
+  #fx { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+  .app { z-index: 1; }
+  .p { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); border-radius: 50%; background: var(--sparkle); opacity: 0; }
+  .fx-stars .p { box-shadow: 0 0 6px var(--sparkle); animation: twinkle-in var(--d) ease-in-out infinite var(--delay); }
+  @keyframes twinkle-in { 0%, 100% { opacity: 0; transform: scale(.4); } 50% { opacity: .9; transform: scale(1); } }
+  .fx-embers .p { top: 102%; background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: ember var(--d) linear infinite var(--delay); }
+  @keyframes ember { 0% { opacity: 0; transform: translate(0, 0); } 10% { opacity: .9; } 100% { opacity: 0; transform: translate(var(--drift), -105vh); } }
+  .fx-petals .p { top: -4%; border-radius: 70% 0 70% 0; width: calc(var(--s) * 3); height: calc(var(--s) * 2); background: var(--accent);
+                  animation: petal var(--d) linear infinite var(--delay); }
+  @keyframes petal { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 10% { opacity: .55; } 100% { opacity: 0; transform: translate(var(--drift), 108vh) rotate(540deg); } }
+  .shoot { position: absolute; top: 12%; left: 70%; width: 120px; height: 1.5px; opacity: 0; border-radius: 2px;
+           background: linear-gradient(90deg, var(--sparkle), transparent); animation: shoot 9s ease-in infinite 2.5s; }
+  @keyframes shoot { 0%, 92% { opacity: 0; transform: translate(0, 0) rotate(-20deg); } 94% { opacity: 1; } 100% { opacity: 0; transform: translate(-340px, 125px) rotate(-20deg); } }
+
+  .tok:hover .face, .tok:focus-visible .face { transform: scale(1.08); box-shadow: 0 0 18px 0 var(--ring); }
+
+  /* Every-number view: champions and items in one table, grouped, sortable, searchable; rows open to show every change */
+  .table-view { display: flex; flex-direction: column; min-height: 0; padding-top: 6px; }
+  .toolbar { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; flex-wrap: wrap; }
+  .tabs { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(0,0,0,.2); }
+  .tab { white-space: nowrap; background: none; border: none; padding: 4px 12px; border-radius: 999px; cursor: pointer; color: var(--muted); font-size: var(--fs-sm); transition: background .15s, color .15s; }
+  .tab:hover { color: var(--text); }
+  .tab[aria-pressed="true"] { background: rgba(255,255,255,.1); color: var(--text); }
+  .tab .num { margin-left: 5px; opacity: .7; }
+  .tab .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; }
+  .tab.buff .dot { background: var(--buff); } .tab.nerf .dot { background: var(--nerf); } .tab.adjusted .dot { background: var(--adjusted); }
+  .search { margin-left: auto; position: relative; }
+  .search input { width: 230px; padding: 6px 12px 6px 30px; border-radius: 999px; border: 1px solid var(--line); background: rgba(0,0,0,.25);
+                  color: var(--text); font: inherit; font-size: var(--fs-sm); }
+  .search input:focus { outline: none; border-color: var(--accent); }
+  .search::before { content: "⌕"; position: absolute; left: 11px; top: 50%; transform: translateY(-52%); color: var(--muted); font-size: 15px; }
+  .panel { flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: 12px; background: rgba(0,0,0,.22); backdrop-filter: blur(2px); }
+  .scroll { overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--bg1) 88%, transparent); backdrop-filter: blur(6px);
+       font-size: var(--fs-xs); font-weight: 600; color: var(--muted); text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  th button { background: none; border: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+  th button:hover, th[aria-sort] button { color: var(--text); }
+  th[aria-sort="ascending"] button::after { content: " ↑"; } th[aria-sort="descending"] button::after { content: " ↓"; }
+  td { padding: 6px 10px; border-bottom: 1px solid rgba(255,255,255,.05); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+  tr.row { cursor: pointer; animation: rise .35s ease-out both; animation-delay: calc(var(--i, 0) * 18ms); }
+  tr.row:hover, tr.row:focus-visible { background: rgba(255,255,255,.05); outline: none; }
+  tr.row:focus-visible td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  tr.row.open { background: rgba(255,255,255,.06); }
+  tr.grouprow td { padding: 14px 10px 6px; font-family: var(--display); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); border-bottom: 1px solid var(--line); }
+  tr.grouprow .num { font-family: "Segoe UI", system-ui, sans-serif; letter-spacing: 0; color: var(--muted); margin-left: 6px; }
+  .c-name { width: 24%; } .c-bar { width: 17%; } .c-pct { width: 8%; } .c-vals { width: 15%; } .c-more { width: 64px; }
+  td.c-pct, td.c-vals, th.c-pct, th.c-vals, td.c-more { text-align: right; }
+  .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .who .face { --tok: 30px; margin: 0; border-width: 1.5px; box-shadow: none; font-size: 10px; }
+  .who .t { min-width: 0; }
+  .t-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .field { color: var(--muted); }
+  .vals { font-weight: 600; }
+  .vals .arrow { color: var(--muted); font-weight: 400; margin: 0 4px; }
+  .track { position: relative; height: 8px; border-radius: 4px; background: rgba(255,255,255,.05); }
+  .track::before { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--line); }
+  .fill { position: absolute; top: 0; height: 100%; border-radius: 4px; background: currentColor; box-shadow: 0 0 8px -1px currentColor;
+          transform-origin: var(--from); animation: grow .6s cubic-bezier(.2,.9,.3,1) both; animation-delay: calc(var(--i, 0) * 18ms + 120ms); }
+  @keyframes grow { from { transform: scaleX(0); } }
+  .ends { display: flex; justify-content: space-between; }
+  .pill { display: inline-block; font-size: 10.5px; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; }
+  .more-chip { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--muted); }
+  .more-chip .chev { display: inline-block; transition: transform .2s; }
+  tr.open .more-chip .chev { transform: rotate(90deg); }
+  tr.detail td { padding: 0 10px 10px 50px; white-space: normal; background: rgba(255,255,255,.035); }
+  tr.detail ul { list-style: none; margin: 0; padding: 4px 0 0; columns: 2 260px; column-gap: 28px; }
+  tr.detail li { padding: 4px 0; font-size: 12.5px; break-inside: avoid; border-bottom: 1px dashed rgba(255,255,255,.07); animation: rise .25s ease-out both; }
+  tr.detail li.up { color: var(--buff); } tr.detail li.down { color: var(--nerf); }
+  tr.detail .desc { color: var(--muted); font-size: 12px; padding-top: 8px; }
+  .sub-field { display: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .no-match td { text-align: center; color: var(--muted); padding: 24px; white-space: normal; }
+
+  /* Footer */
+  footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  footer .links { margin-left: auto; display: flex; gap: 14px; }
+  .linkish { background: none; border: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font-size: 12px; }
+  .notice { width: 100%; font-size: 10.5px; opacity: .75; }
+
+  /* Drawer and tooltip */
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; z-index: 20; }
+  .drawer { position: fixed; top: 0; right: 0; height: 100vh; width: min(440px, 92vw); background: var(--bg1); border-left: 1px solid var(--line);
+            z-index: 21; transform: translateX(100%); transition: transform .2s ease;
+            display: flex; flex-direction: column; }
+  .open .scrim { display: block; } .open .drawer { transform: none; }
+  .drawer-head { display: flex; gap: 12px; align-items: center; padding: 18px 20px 12px; border-bottom: 1px solid var(--line); --tok: 44px; }
+  .drawer-head .face { margin: 0; }
+  .drawer-head h3 { margin: 0; font-size: 19px; }
+  .drawer-head .sub { font-size: 12px; color: var(--muted); }
+  .close { margin-left: auto; background: none; border: 1px solid var(--line); width: 32px; height: 32px; border-radius: 6px; cursor: pointer; }
+  .drawer-desc { padding: 12px 20px 0; font-size: 13px; color: var(--muted); }
+  .drawer-body { overflow-y: auto; padding: 8px 12px 20px; flex: 1; }
+  .drawer-body ul { margin: 0; padding: 0; list-style: none; }
+  .change { padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 13px; }
+  .change.up { color: var(--buff); } .change.down { color: var(--nerf); }
+  #tooltip { position: fixed; z-index: 30; display: none; width: 260px; pointer-events: none; background: var(--bg1);
+             border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 12px; box-shadow: 0 10px 28px rgba(0,0,0,.5); }
+  #tooltip .tt-name { font-weight: 700; font-size: 13px; }
+  #tooltip .tt-change { margin-top: 4px; }
+  #tooltip .tt-sub { color: var(--muted); margin-top: 3px; }
+
+  @media (max-height: 760px) { .patch { font-size: 36px; } .group { padding: 6px 0 4px; } .group h2 { font-size: 16px; margin-bottom: 8px; } }
+  /* Tablets, phones and very short windows: the page scrolls instead */
+  @media (max-width: 1100px), (max-height: 620px) {
+    body { overflow: auto; } .app { height: auto; }
+    .col, .scroll { overflow: visible; } th { position: static; }
+  }
+  @media (min-width: 1600px) and (min-height: 900px) { .glance { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); } }
+  @media (max-width: 1100px) { .glance { grid-template-columns: 1fr; } .c-name { width: 24%; } .c-bar { width: 14%; } .c-vals { width: 21%; } }
+  @media (max-width: 640px) {
+    .app { padding: 14px; }
+    header { flex-direction: column; align-items: flex-start; gap: 10px; } .right { margin-left: 0; align-items: flex-start; }
+    .c-field, .c-pct, .ends { display: none; }
+    .c-name { width: 40%; } .c-bar { width: 15%; } .c-vals { width: 37%; } .c-more { width: 26px; }
+    td { padding: 6px 6px; } .vals .arrow { margin: 0 2px; }
+    .search { margin-left: 0; width: 100%; } .search input { width: 100%; } .more-chip .n { display: none; }
+    tr.detail td { padding-left: 10px; }
+    .sub-field { display: block; font-size: var(--fs-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+    footer .links { margin-left: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .drawer, .art, .art img, .art::after, .face { transition: none; }
+    *, *::before, *::after { animation: none !important; }
+    #fx { display: none; }
+    .card:hover .art { transform: translateY(-4px); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1 class="patch" id="patch"></h1>
+      <div class="kicker">PATCH NOTES AT A GLANCE</div>
+    </div>
+    <p class="headline" id="headline"></p>
+    <div class="right">
+      <div class="line-name" id="line-name"></div>
+      <div class="views" role="group" aria-label="View" data-view="glance">
+        <button id="v-glance" aria-pressed="true">At a glance</button>
+        <button id="v-table" aria-pressed="false">Every number</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="glance" id="glance">
+    <div class="col" id="left"></div>
+    <div class="col" id="right-col"></div>
+  </main>
+
+  <main class="table-view" id="table-view" hidden>
+    <div class="toolbar">
+      <div class="tabs" id="tabs" role="group" aria-label="Show"></div>
+      <label class="search"><input type="search" id="search" placeholder="Find a champion or item" aria-label="Find a champion or item"></label>
+    </div>
+    <div class="panel scroll">
+      <table>
+        <thead><tr>
+          <th class="c-name" scope="col" data-sort="name"><button>Name</button></th>
+          <th class="c-field" scope="col">Biggest change</th>
+          <th class="c-bar" scope="col"><span class="ends"><span class="nerf">◂ weaker</span><span class="buff">stronger ▸</span></span></th>
+          <th class="c-pct" scope="col" data-sort="size" aria-sort="descending" title="Typical size of the change, as a share of the old value"><button>Size</button></th>
+          <th class="c-vals" scope="col">Old → new</th>
+          <th class="c-more" scope="col"><span class="sr">Details</span></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </main>
+  <footer id="footer"></footer>
+</div>
+<div id="layer"><div class="scrim" id="scrim"></div><aside class="drawer" id="drawer" aria-hidden="true" inert></aside></div>
+<div id="tooltip" role="tooltip"></div>
+<div id="fx" aria-hidden="true"></div>
+
+<script>
+const DATA = __DATA__;
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined && text !== null) n.textContent = text;
+  return n;
+};
+const WORD = { buff: "Buff", nerf: "Nerf", adjusted: "Adjusted" };
+const ARROW = { buff: "▲", nerf: "▼", adjusted: "◆" };
+
+// Header
+const [major, minor] = (DATA.patch_short ?? "-").split(".");
+$("patch").append(document.createTextNode(major ?? "-"));
+if (minor) $("patch").append(el("span", "gem", "◆"), document.createTextNode(minor));
+$("patch").setAttribute("aria-label", `Patch ${DATA.patch_short ?? ""}`);
+for (const part of DATA.headline) $("headline").append(part.cls ? el("b", part.cls, part.text) : document.createTextNode(part.text));
+if (DATA.featured) $("line-name").textContent = `${DATA.featured.name} skin line`;
+
+// A portrait, item icon or skin tile. When an image is missing or fails, a short monogram stands in.
+function face(item) {
+  const box = el("div", "face");
+  const fallback = () => { box.textContent = item.initials ?? item.label.slice(0, 2); };
+  if (item.img) {
+    const img = el("img");
+    img.alt = "";
+    img.src = item.img;
+    img.onerror = () => { img.remove(); fallback(); };
+    box.append(img);
+  } else fallback();
+  return box;
+}
+
+// Tooltip and drawer hooks
+const tooltip = $("tooltip");
+function showTip(item, anchor) {
+  tooltip.replaceChildren(el("div", "tt-name", item.label));
+  if (item.headline) tooltip.append(el("div", `tt-change ${item.verdict ?? ""}`, item.headline));
+  tooltip.append(el("div", "tt-sub", item.subtitle));
+  tooltip.style.display = "block";
+  const r = anchor.getBoundingClientRect();
+  let left = r.left + r.width / 2 - tooltip.offsetWidth / 2;
+  left = Math.min(Math.max(8, left), innerWidth - tooltip.offsetWidth - 8);
+  let top = r.bottom + 6;
+  if (top + tooltip.offsetHeight > innerHeight - 8) top = r.top - tooltip.offsetHeight - 6;
+  tooltip.style.left = `${left}px`;
+  tooltip.style.top = `${Math.max(8, top)}px`;
+}
+const hideTip = () => { tooltip.style.display = "none"; };
+function interactive(node, item) {
+  node.tabIndex = 0;
+  node.addEventListener("mouseenter", () => showTip(item, node));
+  node.addEventListener("mouseleave", hideTip);
+  node.addEventListener("focus", () => showTip(item, node));
+  node.addEventListener("blur", hideTip);
+  node.addEventListener("click", () => { hideTip(); openDetails(item); });
+  // preventDefault stops the same Enter press from "clicking" the drawer's close button
+  node.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); hideTip(); openDetails(item); } });
+}
+
+function token(item, ring, square) {
+  const li = el("li", `tok r-${ring}${square ? " square" : ""}`);
+  li.append(face(item), el("span", "nm", item.label));
+  li.setAttribute("aria-label", `${item.label}. ${item.headline ?? ""}`);
+  interactive(li, item);
+  return li;
+}
+function group(parent, cls, title, count, arrow) {
+  const box = el("section", "group");
+  if (cls) box.dataset.kind = cls;
+  const h = el("h2", cls);
+  h.append(el("span", "", `${arrow} ${title}`), el("span", "count num", count));
+  box.append(h);
+  parent.append(box);
+  return box;
+}
+
+// Left: Nerfs, Buffs, Adjusted (the order Riot's graphic uses)
+const left = $("left");
+const champs = DATA.champions;
+for (const key of ["nerf", "buff", "adjusted"]) {
+  const items = champs.filter((c) => c.verdict === key);
+  if (!items.length && key === "adjusted") continue;
+  const box = group(left, key, { nerf: "Nerfs", buff: "Buffs", adjusted: "Adjusted" }[key], items.length, ARROW[key]);
+  const list = el("ul", "tokens");
+  if (!items.length) list.append(el("li", "empty", `No ${key}s this patch.`));
+  for (const c of items) list.append(token(c, key));
+  box.append(list);
+}
+
+// Right: Systems and New
+const rightCol = $("right-col");
+const sys = group(rightCol, "", "Systems", DATA.systems.length, "◇");
+sys.querySelector("h2").style.color = "var(--accent)";
+const sysList = el("ul", "tokens");
+if (!DATA.systems.length) sysList.append(el("li", "empty", "No item, rune or summoner spell changes."));
+for (const s of DATA.systems) sysList.append(token(s, s.verdict in WORD ? s.verdict : "adjusted", true));
+sys.append(sysList);
+
+const fresh = group(rightCol, "", "New", DATA.new.length, "✦");
+fresh.classList.add("new-group");
+fresh.querySelector("h2").style.color = "var(--accent)";
+const cards = el("ul", "cards");
+if (!DATA.new.length) cards.append(el("li", "empty", "No new champions, skins or items."));
+const lineName = DATA.featured?.name?.toLowerCase();
+DATA.new.forEach((n, i) => {
+  const isSkin = n.kind === "skin";
+  const li = el("li", "card" + (isSkin && lineName && n.label.toLowerCase().includes(lineName) ? " featured" : ""));
+  li.style.setProperty("--i", i);
+  const art = el("div", "art");
+  // Skins: loading-screen art, then the small square tile, then the name. Everything else: its icon on the theme glow.
+  const sources = [n.art, n.img].filter(Boolean);
+  const show = () => {
+    if (!sources.length) return art.replaceChildren(el("span", "alt", n.label));
+    const img = el("img", isSkin ? "" : "icon-art");
+    img.alt = "";
+    img.src = sources.shift();
+    img.onerror = show;
+    art.replaceChildren(img);
+  };
+  show();
+  const cap = el("div", "cap");
+  cap.append(el("span", "skin", n.label), el("span", "sub", n.field ?? n.kind_label));
+  li.append(el("span", "ribbon", `New ${n.kind_label}`), art, cap);
+  interactive(li, n);
+  cards.append(li);
+});
+const moreNew = el("button", "linkish", "See everything new →");
+moreNew.addEventListener("click", () => openList("New this patch", "champions, skins, items", DATA.new));
+fresh.append(cards, moreNew);
+
+// Laptops: portraits start big and shrink until the left column fits; New cards take the
+// column count that makes them biggest in the space left. Tablets and phones scroll instead.
+const CARD_RATIO = 308 / 560;  // width / height of loading-screen art
+function layoutCards(all) {
+  const gap = 14;
+  const width = cards.clientWidth;
+  const height = rightCol.getBoundingClientRect().bottom - cards.getBoundingClientRect().top - 26;
+  for (let shown = all.length; shown >= 1; shown--) {
+    let best = null;
+    for (let cols = 1; cols <= shown; cols++) {
+      const rows = Math.ceil(shown / cols);
+      const w = Math.min(360, (width - gap * (cols - 1)) / cols);
+      const h = w / CARD_RATIO;
+      if (w >= 110 && rows * h + gap * (rows - 1) <= height && (!best || w > best.w)) best = { cols, w };
+    }
+    if (best) {
+      cards.style.gridTemplateColumns = `repeat(${best.cols}, ${Math.floor(best.w)}px)`;
+      all.slice(shown).forEach((c) => (c.hidden = true));
+      return;
+    }
+  }
+  cards.style.gridTemplateColumns = "repeat(auto-fill, minmax(110px, 1fr))";
+}
+function fit() {
+  const root = document.documentElement;
+  const pageScrolls = getComputedStyle(document.body).overflowY !== "hidden";
+  const all = [...cards.querySelectorAll(".card")];
+  all.forEach((c) => (c.hidden = false));
+  cards.style.gridTemplateColumns = "";
+  let size = pageScrolls ? 56 : Math.round(Math.min(100, Math.max(52, innerHeight / 10)));
+  root.style.setProperty("--tok", `${size}px`);
+  if (!pageScrolls) {
+    while (size > 30 && left.scrollHeight > left.clientHeight + 1) {
+      size -= 2;
+      root.style.setProperty("--tok", `${size}px`);
+    }
+    if (all.length) layoutCards(all);
+  }
+  moreNew.hidden = !cards.querySelector(".card[hidden]");
+}
+// Entrance order runs down the page: nerfs, then buffs, then adjusted
+document.querySelectorAll("#left .tok").forEach((t, i) => t.style.setProperty("--i", Math.min(i, 30)));
+document.querySelectorAll("#right-col .tok").forEach((t, i) => t.style.setProperty("--i", i + 4));
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Section counts tick up from zero
+if (!calm) document.querySelectorAll(".group h2 .count").forEach((node) => {
+  const target = Number(node.textContent);
+  if (!target) return;
+  const start = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - start) / 700);
+    node.textContent = Math.round(target * (1 - (1 - k) ** 3));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  node.textContent = "0";
+  requestAnimationFrame(step);
+});
+
+// Skin cards tilt toward the cursor, like holding a card
+cards.querySelectorAll(".card").forEach((card) => {
+  card.addEventListener("mousemove", (e) => {
+    if (calm) return;
+    const r = card.getBoundingClientRect();
+    card.style.setProperty("--ry", `${((e.clientX - r.left) / r.width - 0.5) * 14}deg`);
+    card.style.setProperty("--rx", `${(0.5 - (e.clientY - r.top) / r.height) * 10}deg`);
+  });
+  card.addEventListener("mouseleave", () => { card.style.removeProperty("--rx"); card.style.removeProperty("--ry"); });
+});
+
+// Background particles in the skin line's style
+if (!calm && DATA.fx) {
+  const fx = $("fx");
+  fx.className = `fx-${DATA.fx}`;
+  const count = DATA.fx === "stars" ? 26 : 18;
+  for (let i = 0; i < count; i++) {
+    const p = el("span", "p");
+    const r = (a, b) => a + Math.random() * (b - a);
+    p.style.cssText = `--x:${r(0, 100)}%;--y:${r(0, 100)}%;--s:${r(2, 4.5)}px;--d:${r(DATA.fx === "stars" ? 3 : 9, DATA.fx === "stars" ? 7 : 18)}s;` +
+                      `--delay:${-r(0, 18)}s;--drift:${r(-80, 80)}px`;
+    fx.append(p);
+  }
+  if (DATA.fx === "stars") fx.append(el("span", "shoot"));
+}
+
+// Every-number view: champions, then items, runes and summoner spells.
+// Click (or Enter / Space) on a row opens every change underneath it.
+const ENTRIES = [
+  ...champs.map((c) => ({ ...c, group: "champ" })),
+  ...DATA.systems.map((s) => ({ ...s, group: "system", verdict: s.verdict in WORD ? s.verdict : "adjusted" })),
+];
+const biggest = Math.max(1, ...ENTRIES.map((e) => e.impact || 0));
+const state = { filter: "all", sort: "size", dir: -1, query: "", open: new Set() };
+const tbody = $("rows");
+
+function valuesCell(text) {
+  const td = el("td", "c-vals num vals");
+  const [from, to] = (text ?? "").split(" → ");
+  if (to === undefined) td.textContent = text ?? "";
+  else td.append(from, el("span", "arrow", "→"), to);
+  return td;
+}
+function entryRow(e, i) {
+  const tr = el("tr", `row r-${e.verdict}${state.open.has(e.label) ? " open" : ""}`);
+  tr.style.setProperty("--i", Math.min(i, 25));
+  const name = el("td", "c-name");
+  const who = el("div", "who");
+  const t = el("div", "t");
+  t.append(el("div", "t-name", e.label), el("div", "sub-field", e.field ?? e.headline));
+  who.append(face(e), t);
+  name.append(who);
+  const bar = el("td", "c-bar");
+  const pct = el("td", `c-pct num ${e.verdict}`);
+  if (e.verdict === "adjusted" || !e.impact) {
+    const pill = el("span", `pill ${e.verdict}`, e.verdict === "adjusted" ? "mixed" : WORD[e.verdict].toLowerCase());
+    pill.title = e.verdict === "adjusted" ? "Stronger in some ways, weaker in others" : "No single size to compare";
+    bar.append(pill);
+  } else {
+    const track = el("div", `track ${e.verdict}`);
+    const fill = el("div", "fill");
+    fill.style.width = `${Math.max(2, (Math.min(e.impact, biggest) / biggest) * 50)}%`;
+    const side = e.verdict === "buff" ? "left" : "right";
+    fill.style[side] = "50%";
+    fill.style.setProperty("--from", side);
+    fill.style.setProperty("--i", Math.min(i, 25));
+    track.append(fill);
+    bar.append(track);
+    pct.textContent = `${Math.round(e.impact)}%`;
+  }
+  const lines = e.detail ?? e.lines ?? [];
+  const more = el("td", "c-more");
+  if (lines.length) {
+    const chip = el("span", "more-chip");
+    if (lines.length > 1) chip.append(el("span", "n", `+${lines.length - 1}`));
+    chip.append(el("span", "chev", "›"));
+    more.append(chip);
+  }
+  tr.append(name, el("td", "c-field field", e.field ?? e.headline), bar, pct, valuesCell(e.values ?? `${e.count} changes`), more);
+  tr.tabIndex = 0;
+  tr.setAttribute("aria-expanded", state.open.has(e.label));
+  const toggle = () => {
+    state.open.has(e.label) ? state.open.delete(e.label) : state.open.add(e.label);
+    const focusLabel = e.label;
+    render(false);
+    [...tbody.querySelectorAll("tr.row")].find((r) => r.dataset.label === focusLabel)?.focus();
+  };
+  tr.dataset.label = e.label;
+  tr.addEventListener("click", toggle);
+  tr.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(); } });
+  return tr;
+}
+function detailRow(e) {
+  const tr = el("tr", "detail");
+  const td = el("td");
+  td.colSpan = 6;
+  if (e.desc) td.append(el("div", "desc", e.desc));
+  const list = el("ul");
+  const lines = e.detail ?? e.lines ?? [];
+  lines.forEach((line, i) => {
+    const li = el("li", line.dir > 0 ? "up" : line.dir < 0 ? "down" : "", line.text);
+    li.style.animationDelay = `${i * 20}ms`;
+    list.append(li);
+  });
+  if (!lines.length) list.append(el("li", "", "No field-level details."));
+  td.append(list);
+  tr.append(td);
+  return tr;
+}
+function render(animate = true) {
+  const q = state.query.trim().toLowerCase();
+  const shown = ENTRIES.filter((e) => (state.filter === "all" || e.verdict === state.filter)
+    && (!q || `${e.label} ${e.field ?? ""} ${e.headline ?? ""}`.toLowerCase().includes(q)));
+  const by = state.sort === "name" ? (a, b) => a.label.localeCompare(b.label) : (a, b) => (a.impact || 0) - (b.impact || 0);
+  tbody.replaceChildren();
+  let i = 0;
+  for (const [group, title] of [["champ", "Champions"], ["system", "Items, runes & spells"]]) {
+    const rows = shown.filter((e) => e.group === group).sort((a, b) => by(a, b) * state.dir);
+    if (!rows.length) continue;
+    const head = el("tr", "grouprow");
+    const td = el("td");
+    td.colSpan = 6;
+    td.append(title, el("span", "num", rows.length));
+    head.append(td);
+    tbody.append(head);
+    for (const e of rows) {
+      const tr = entryRow(e, animate ? i++ : 0);
+      if (!animate) { tr.style.animation = "none"; tr.querySelector(".fill")?.style.setProperty("animation", "none"); }
+      tbody.append(tr);
+      if (state.open.has(e.label)) tbody.append(detailRow(e));
+    }
+  }
+  if (!shown.length) {
+    const tr = el("tr", "no-match");
+    const td = el("td", "", q ? `Nothing matches "${state.query}".` : "Nothing in this group.");
+    td.colSpan = 6;
+    tr.append(td);
+    tbody.append(tr);
+  }
+  document.querySelectorAll("th[data-sort]").forEach((th) => {
+    if (th.dataset.sort === state.sort) th.setAttribute("aria-sort", state.dir < 0 ? "descending" : "ascending");
+    else th.removeAttribute("aria-sort");
+  });
+}
+for (const [key, text] of [["all", "All"], ["buff", "Buffs"], ["nerf", "Nerfs"], ["adjusted", "Adjusted"]]) {
+  const n = key === "all" ? ENTRIES.length : ENTRIES.filter((e) => e.verdict === key).length;
+  if (key !== "all" && !n) continue;
+  const b = el("button", `tab ${key === "all" ? "" : key}`);
+  if (key !== "all") b.append(el("span", "dot"));
+  b.append(el("span", "", text), el("span", "num", n));
+  b.setAttribute("aria-pressed", key === "all");
+  b.addEventListener("click", () => {
+    state.filter = key;
+    $("tabs").querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    render();
+  });
+  $("tabs").append(b);
+}
+document.querySelectorAll("th[data-sort] button").forEach((btn) => btn.addEventListener("click", () => {
+  const key = btn.parentElement.dataset.sort;
+  if (state.sort === key) state.dir *= -1;
+  else { state.sort = key; state.dir = key === "name" ? 1 : -1; }
+  render();
+}));
+$("search").addEventListener("input", (e) => { state.query = e.target.value; render(); });
+
+// Switch views. Where the browser supports it, the content slides; the toggle's thumb slides either way.
+function setView(table) {
+  const swap = () => {
+    $("glance").hidden = table;
+    $("table-view").hidden = !table;
+    $("v-glance").setAttribute("aria-pressed", !table);
+    $("v-table").setAttribute("aria-pressed", table);
+    document.querySelector(".views").dataset.view = table ? "table" : "glance";
+    hideTip();
+    if (table) render(); else fit();
+  };
+  if ($("table-view").hidden !== table) return;
+  document.documentElement.dataset.to = table ? "table" : "glance";
+  if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(swap);
+  else swap();
+}
+$("v-glance").addEventListener("click", () => setView(false));
+$("v-table").addEventListener("click", () => setView(true));
+render();
+
+// Footer
+const footer = $("footer");
+if (DATA.updated.length) {
+  const b = el("button", "linkish", `${DATA.updated.length} text-only updates`);
+  b.title = "Champions and items whose only changes were wording or non-numeric";
+  b.addEventListener("click", () => openList("Text-only updates", "wording or non-numeric changes", DATA.updated));
+  footer.append(b);
+}
+if (DATA.source) footer.append(el("span", "num", `${DATA.source.differences} differences found · ${DATA.source.versions}`));
+if (DATA.skipped) footer.append(el("span", "", DATA.skipped));
+const links = el("span", "links");
+const pairs = [["How this works", "docs/how-it-works.html"], ["Data limits", "docs/data-limits.html"]];
+if (DATA.notes_url) pairs.push(["Official patch notes ↗", DATA.notes_url]);
+for (const [text, href] of pairs) {
+  const a = el("a", "", text);
+  a.href = href;
+  if (href.startsWith("http")) { a.target = "_blank"; a.rel = "noopener"; }
+  links.append(a);
+}
+footer.append(links, el("div", "notice", DATA.notice));
+
+// Drawer
+const layer = $("layer");
+const drawer = $("drawer");
+let lastTrigger = null;
+function openDrawer(nodes) {
+  if (!layer.classList.contains("open")) lastTrigger = document.activeElement;
+  drawer.replaceChildren(...nodes);
+  layer.classList.add("open");
+  drawer.inert = false;  // closed, the drawer sits off-screen; inert keeps Tab out of it
+  drawer.setAttribute("aria-hidden", "false");
+  drawer.querySelector(".close").focus();
+}
+function closeDrawer() {
+  if (!layer.classList.contains("open")) return;
+  layer.classList.remove("open");
+  drawer.inert = true;
+  drawer.setAttribute("aria-hidden", "true");
+  if (lastTrigger && lastTrigger.isConnected) lastTrigger.focus();
+}
+$("scrim").addEventListener("click", closeDrawer);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+drawer.addEventListener("keydown", (e) => {
+  if (e.key !== "Tab") return;
+  const stops = [...drawer.querySelectorAll('button, [tabindex="0"]')];
+  if (!stops.length) return;
+  const first = stops[0], last = stops[stops.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+function drawerHead(title, sub, item) {
+  const head = el("div", `drawer-head r-${item && item.verdict in WORD ? item.verdict : "new"}`);
+  if (item) head.append(face(item));
+  const t = el("div");
+  t.append(el("h3", "", title), el("div", "sub", sub));
+  const close = el("button", "close", "✕");
+  close.setAttribute("aria-label", "Close");
+  close.addEventListener("click", closeDrawer);
+  head.append(t, close);
+  return head;
+}
+function openDetails(item) {
+  const nodes = [drawerHead(item.label, item.subtitle, item)];
+  if (item.desc) nodes.push(el("div", "drawer-desc", item.desc));
+  const body = el("div", "drawer-body");
+  const list = el("ul");
+  const lines = item.detail ?? item.lines ?? [];
+  if (!lines.length) list.append(el("li", "change", "No field-level details."));
+  for (const line of lines) list.append(el("li", `change ${line.dir > 0 ? "up" : line.dir < 0 ? "down" : ""}`, line.text));
+  body.append(list);
+  nodes.push(body);
+  openDrawer(nodes);
+}
+function openList(title, plain, items) {
+  const body = el("div", "drawer-body");
+  const list = el("ul");
+  for (const item of items) {
+    const li = el("li", "change", item.label);
+    li.append(el("div", "muted", item.headline ?? item.field ?? ""));
+    interactive(li, item);
+    list.append(li);
+  }
+  body.append(list);
+  openDrawer([drawerHead(title, `${items.length} · ${plain}`), body]);
+}
+
+fit();
+if (document.fonts) document.fonts.ready.then(fit);
+let resizeTimer;
+addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if ($("table-view").hidden) fit(); }, 120); });
+</script>
+</body>
+</html>
